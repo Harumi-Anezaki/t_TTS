@@ -37,6 +37,8 @@ class TextSanitizer:
             "regex_delete": [
                 r"[\*＊_＿\^＾\\￥#＃]",
                 r"[~〜]",
+                r"(?s)[ \t]*```mermaid.*?```",
+                r"aside|□|✏️|⚠|`|・",
                 r"[\u200B-\u200D\uFEFF]",
                 r"\(.*?\)",
                 r"＼.*?／"

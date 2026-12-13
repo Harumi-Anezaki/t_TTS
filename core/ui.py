@@ -2,13 +2,21 @@ import tkinter as tk
 from tkinter import filedialog
 import ttkbootstrap as ttk
 from ttkbootstrap.dialogs import Messagebox
+from pathlib import Path
 import threading
 import traceback
-from datetime import datetime
+import webbrowser
+from typing import Optional
 
 from core.logger import UILogger
 from core.sanitizer import TextSanitizer
-from core.tts_engines import EdgeTTSEngine, GTTSEngine, Pyttsx3Engine
+from core.ui_helpers import (
+    build_save_dialog_options,
+    calculate_auto_parameters,
+    create_tts_engine,
+    read_text_file_with_fallback,
+)
+from core.ui_widgets import build_main_widgets
 
 class TTSUI:
     def __init__(self, root: tk.Tk):
@@ -24,124 +32,9 @@ class TTSUI:
         self.sanitizer = TextSanitizer(self.logger)
         self.sanitizer.load_rules()
 
-    def create_widgets(self):
-        # 1. Engine Selection
-        engine_frame = ttk.Labelframe(self.root, text="1. 音声合成エンジンの選択", padding=10)
-        engine_frame.pack(fill="x", pady=(0, 10))
-
-        self.engine_var = ttk.StringVar(value="edge-tts")
-
-        ttk.Radiobutton(engine_frame, text="Edge-TTS (★推奨 / 超高音質・制限ほぼなし・男女選択可)", 
-                       variable=self.engine_var, value="edge-tts", bootstyle="info",
-                       command=self.toggle_params_state).pack(anchor="w", pady=4)
-        ttk.Radiobutton(engine_frame, text="gTTS (Google翻訳の裏技 / 制限厳しめ・長文非推奨)", 
-                       variable=self.engine_var, value="gTTS",
-                       command=self.toggle_params_state).pack(anchor="w", pady=4)
-        ttk.Radiobutton(engine_frame, text="pyttsx3 (PC内蔵の旧音声 / 通信不要・一括処理のみ)", 
-                       variable=self.engine_var, value="pyttsx3",
-                       command=self.toggle_params_state).pack(anchor="w", pady=4)
-
-        # 2. Language and Gender
-        lang_frame = ttk.Labelframe(self.root, text="2. 言語と声質(性別)の選択", padding=10)
-        lang_frame.pack(fill="x", pady=(0, 10))
-
-        self.lang_var = ttk.StringVar(value="ja")
-        self.gender_var = ttk.StringVar(value="Male")
-
-        ttk.Label(lang_frame, text="【言語】", font=("Helvetica", 10, "bold")).grid(row=0, column=0, pady=5, sticky="e")
-        ttk.Radiobutton(lang_frame, text="日本語", variable=self.lang_var, value="ja", bootstyle="primary").grid(row=0, column=1, padx=10)
-        ttk.Radiobutton(lang_frame, text="英語", variable=self.lang_var, value="en", bootstyle="primary").grid(row=0, column=2, padx=10)
-
-        ttk.Label(lang_frame, text="【声質 (Edge専用)】", font=("Helvetica", 10, "bold")).grid(row=1, column=0, pady=5, sticky="e")
-        ttk.Radiobutton(lang_frame, text="男性 (Keita / Guy)", variable=self.gender_var, value="Male", bootstyle="primary").grid(row=1, column=1, padx=10)
-        ttk.Radiobutton(lang_frame, text="女性 (Nanami / Aria)", variable=self.gender_var, value="Female", bootstyle="primary").grid(row=1, column=2, padx=10)
-
-        # 3. Output Format
-        format_frame = ttk.Labelframe(self.root, text="3. 出力形式の選択", padding=10)
-        format_frame.pack(fill="x", pady=(0, 10))
-        self.output_format_var = ttk.StringVar(value="HTML")
-        ttk.Radiobutton(format_frame, text="音声のみ (MP3/WAV)", variable=self.output_format_var, value="MP3", bootstyle="primary").pack(side="left", padx=10)
-        ttk.Radiobutton(format_frame, text="ブラウザ再生用・ハイライト付き (HTML) ※Edge専用", variable=self.output_format_var, value="HTML", bootstyle="primary").pack(side="left", padx=10)
-
-        # 4. Text Input / File Load
-        input_header_frame = ttk.Frame(self.root)
-        input_header_frame.pack(fill="x", pady=(10, 0))
-        
-        ttk.Label(input_header_frame, text="4. 読み上げたいテキスト (直接入力 or ファイル選択):", font=("Helvetica", 11, "bold")).pack(side="left")
-        
-        self.load_btn = ttk.Button(input_header_frame, text="📁 ファイルを選択", bootstyle="outline-primary", command=self.load_from_file)
-        self.load_btn.pack(side="right", padx=5)
-
-        self.clear_file_btn = ttk.Button(input_header_frame, text="✖ 選択解除", bootstyle="outline-danger", command=self.clear_file_selection, state="disabled")
-        self.clear_file_btn.pack(side="right", padx=5)
-        
-        text_frame = ttk.Frame(self.root)
-        text_frame.pack(fill="both", expand=True, pady=(5, 10))
-        
-        scrollbar = ttk.Scrollbar(text_frame, bootstyle="round")
-        scrollbar.pack(side="right", fill="y")
-        
-        self.text_area = tk.Text(text_frame, height=8, font=("Helvetica", 11), yscrollcommand=scrollbar.set, bg="#2b2b2b", fg="#ffffff", insertbackground="white")
-        self.text_area.pack(side="left", fill="both", expand=True)
-        scrollbar.config(command=self.text_area.yview)
-        self.text_area.bind("<<Modified>>", self.on_text_modified)
-
-        self.char_count_label = ttk.Label(self.root, text="現在の文字数: 0文字", font=("Helvetica", 10, "bold"), bootstyle="info")
-        self.char_count_label.pack(anchor="e")
-
-        # 5. Parameters
-        self.param_frame = ttk.Labelframe(self.root, text="5. 変換パラメータ（自動調整 / 手動変更可）", padding=10)
-        self.param_frame.pack(fill="x", pady=10)
-
-        ttk.Label(self.param_frame, text="処理文字数 (チャンク):").grid(row=0, column=0, sticky="e", pady=5)
-        self.chunk_var = ttk.StringVar(value="1000")
-        self.chunk_entry = ttk.Entry(self.param_frame, textvariable=self.chunk_var, width=10)
-        self.chunk_entry.grid(row=0, column=1, sticky="w", padx=5)
-        
-        ttk.Label(self.param_frame, text="待機時間 (最小) 秒:").grid(row=0, column=2, sticky="e", pady=5)
-        self.wait_min_var = ttk.StringVar(value="1.0")
-        self.wait_min_entry = ttk.Entry(self.param_frame, textvariable=self.wait_min_var, width=10)
-        self.wait_min_entry.grid(row=0, column=3, sticky="w", padx=5)
-
-        ttk.Label(self.param_frame, text="待機時間 (最大) 秒:").grid(row=1, column=2, sticky="e", pady=5)
-        self.wait_max_var = ttk.StringVar(value="2.0")
-        self.wait_max_entry = ttk.Entry(self.param_frame, textvariable=self.wait_max_var, width=10)
-        self.wait_max_entry.grid(row=1, column=3, sticky="w", padx=5)
-        
-        ttk.Label(self.param_frame, text="再生速度 (倍速):").grid(row=2, column=0, sticky="e", pady=5)
-        self.speed_var = ttk.StringVar(value="2.5")
-        self.speed_entry = ttk.Combobox(self.param_frame, textvariable=self.speed_var, values=["1.0", "1.5", "2.0", "2.5", "3.0"], state="readonly", width=8)
-        self.speed_entry.grid(row=2, column=1, sticky="w", padx=5)
-
-        for entry in (self.chunk_entry, self.wait_min_entry, self.wait_max_entry):
-            entry.bind("<KeyRelease>", self.disable_auto_adjust)
-
-        self.reset_btn = ttk.Button(self.param_frame, text="自動調整に戻す", bootstyle="warning-outline", command=self.enable_auto_adjust, state="disabled")
-        self.reset_btn.grid(row=1, column=0, columnspan=2, pady=5)
-
-        # Progress and Status
-        self.status_label = ttk.Label(self.root, text="待機中...", font=("Helvetica", 11, "bold"))
-        self.status_label.pack(pady=(5, 5))
-        self.progress = ttk.Progressbar(self.root, orient="horizontal", length=100, mode="determinate", bootstyle="success-striped")
-        self.progress.pack(fill="x", pady=5)
-
-        # 6. Start Button
-        self.start_btn = ttk.Button(self.root, text="処理を開始して保存", bootstyle="success", command=self.start_processing)
-        self.start_btn.pack(pady=15, fill="x")
-
-        # 7. Error Log Area
-        self.error_frame = ttk.Labelframe(self.root, text="7. エラーログ (問題発生時のみ出力されます)", padding=5, bootstyle="danger")
-        self.error_frame.pack(fill="both", expand=True, pady=(0, 10))
-
-        error_scroll = ttk.Scrollbar(self.error_frame)
-        error_scroll.pack(side="right", fill="y")
-
-        self.error_area = tk.Text(self.error_frame, height=4, font=("Consolas", 9), yscrollcommand=error_scroll.set, bg="#3b1c1c", fg="#ff9999", insertbackground="white")
-        self.error_area.pack(side="left", fill="both", expand=True)
-        error_scroll.config(command=self.error_area.yview)
-        
-        self.error_area.insert(tk.END, "※エラーは発生していません。")
-        self.error_area.config(state="disabled")
+    def create_widgets(self) -> None:
+        """Delegates widget layout construction to core.ui_widgets.build_main_widgets."""
+        build_main_widgets(self)
 
     def load_from_file(self):
         filepath = filedialog.askopenfilename(
@@ -153,14 +46,7 @@ class TTSUI:
             return
 
         try:
-            try:
-                with open(filepath, "r", encoding="utf-8") as f:
-                    content = f.read()
-            except UnicodeDecodeError:
-                with open(filepath, "r", encoding="cp932") as f:
-                    content = f.read()
-
-            self.file_text = content
+            self.file_text = read_text_file_with_fallback(filepath)
             self.text_area.config(state="normal")
             self.text_area.delete("1.0", tk.END)
             self.text_area.insert(tk.END, f"【ファイル選択中】\n{filepath}\n\n※ファイルから直接読み込んで変換します。\n※動作を軽くするため、テキストのプレビューは省略されています。")
@@ -223,22 +109,12 @@ class TTSUI:
         if self.auto_adjust_enabled and text_length > 0:
             self.calculate_and_set_parameters(text_length)
 
-    def calculate_and_set_parameters(self, length):
-        chunk_val = self.chunk_var.get()
-        chunk = int(chunk_val) if chunk_val.isdigit() else 1000
-        engine = self.engine_var.get()
-        
-        if engine == "gTTS":
-            w_min, w_max = 3.0, 5.0
-            if length >= 20000:
-                extra_steps = (length - 10000) // 10000
-                w_min += extra_steps * 0.5
-                w_max += extra_steps * 0.5
-        else:
-            w_min, w_max = 1.0, 2.0
-            if length >= 50000:
-                w_min, w_max = 1.5, 3.0
-
+    def calculate_and_set_parameters(self, length: int) -> None:
+        chunk, w_min, w_max = calculate_auto_parameters(
+            length,
+            self.chunk_var.get(),
+            self.engine_var.get(),
+        )
         self.chunk_var.set(str(chunk))
         self.wait_min_var.set(f"{w_min:.1f}")
         self.wait_max_var.set(f"{w_max:.1f}")
@@ -273,8 +149,6 @@ class TTSUI:
         sanitized_text = self.sanitizer.sanitize(original_text)
             
         if not sanitized_text:
-            # FIX: Messagebox.show_warning requires parent, title, message in ttkbootstrap (actually message, title)
-            # Signature: Messagebox.show_warning(message, title="Warning", parent=None)
             Messagebox.show_warning("テキストを入力するか、ファイルを選択してください。", title="警告", parent=self.root)
             return
 
@@ -298,15 +172,11 @@ class TTSUI:
                 self.logger.log("パラメータエラー", "待機時間やチャンク数には数値を入力してください。")
                 return
 
-        default_ext = ".mp3" if engine_choice in ["gTTS", "edge-tts"] else ".wav"
-        file_types = [("Audio Files", "*.mp3 *.wav"), ("All Files", "*.*")]
-        
-        if output_format == "HTML":
-            default_ext = ".html"
-            file_types = [("HTML Files", "*.html"), ("All Files", "*.*")]
-            
-        current_time_str = datetime.now().strftime("%Y%m%d_%H%M_output") + default_ext
-        
+        default_ext, current_time_str, file_types = build_save_dialog_options(
+            engine_choice,
+            output_format,
+        )
+
         save_path = filedialog.asksaveasfilename(
             parent=self.root,
             defaultextension=default_ext,
@@ -339,21 +209,21 @@ class TTSUI:
     def process_thread_wrapper(self, original_text, sanitized_text, engine_choice, chunk_size, w_min, w_max, lang_choice, gender_choice, save_path, output_format, speed):
         """Wrapper to instantiate engine and catch global errors."""
         try:
-            if engine_choice == "edge-tts":
-                engine = EdgeTTSEngine(self.update_status_cb)
-            elif engine_choice == "gTTS":
-                engine = GTTSEngine(self.update_status_cb)
-            else:
-                engine = Pyttsx3Engine(self.update_status_cb)
-                
+            engine = create_tts_engine(engine_choice, self.update_status_cb)
             engine.process(original_text, sanitized_text, chunk_size, w_min, w_max, lang_choice, gender_choice, save_path, output_format=output_format, speed=speed)
             
-            self.root.after(0, self.finish_processing, True, f"保存完了: {save_path}", None)
+            self.root.after(0, self.finish_processing, True, f"保存完了: {save_path}", None, save_path)
         except Exception as e:
             error_details = traceback.format_exc()
-            self.root.after(0, self.finish_processing, False, str(e), error_details)
+            self.root.after(0, self.finish_processing, False, str(e), error_details, None)
 
-    def finish_processing(self, success, message, error_details):
+    def finish_processing(
+        self,
+        success: bool,
+        message: str,
+        error_details: Optional[str],
+        save_path: Optional[str] = None,
+    ) -> None:
         self.start_btn.config(state="normal")
         self.load_btn.config(state="normal")
         
@@ -367,9 +237,7 @@ class TTSUI:
             self.progress["value"] = 100
             self.logger.clear()
             if save_path and save_path.endswith(".html"):
-                import webbrowser
-                webbrowser.open("file://" + save_path)
-            # FIX: Messagebox.show_info(message, title="Info", parent=None)
+                webbrowser.open(Path(save_path).resolve().as_uri())
             Messagebox.show_info(message, title="完了", parent=self.root)
         else:
             current_status = self.status_label.cget("text")

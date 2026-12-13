@@ -9,10 +9,19 @@ core/__pycache__/
 *.pyc
 *.pyo
 
-# 生成された音声ファイル
+# 生成された音声・HTML・一時ファイル
 *.mp3
 *.wav
+*.html
 
 # デバッグ・ログ・不要なスクリプト
 *.log
 create_bat.py
+
+# 環境変数・OS・エディタ設定
+.env
+.env.*
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

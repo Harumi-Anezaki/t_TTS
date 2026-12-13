@@ -1,14 +1,19 @@
 import asyncio
+import os
 import random
 import re
+import subprocess
+import sys
 import time
-import traceback
 from io import BytesIO
-from typing import Callable, List
+from typing import Callable, List, Union
 
 from gtts import gTTS
 import pyttsx3
 import edge_tts
+import imageio_ffmpeg
+
+from core.html_generator import HtmlGenerator
 
 class TTSEngineBase:
     """Base class for all TTS engines."""
@@ -55,6 +60,30 @@ class TTSEngineBase:
             
         return chunks
 
+    def _save_mp3_with_speed(self, audio_bytes: Union[bytes, bytearray], save_path: str, speed: float) -> None:
+        """Writes MP3 audio bytes to disk, applying ffmpeg atempo speed conversion when speed != 1.0."""
+        if speed != 1.0:
+            temp_mp3 = save_path + ".tmp_speed.mp3"
+            with open(temp_mp3, "wb") as f:
+                f.write(audio_bytes)
+            try:
+                self.update_status(f"音声を倍速化中 ({speed}x)...", 99)
+                ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+                cmd = [ffmpeg_exe, "-y", "-i", temp_mp3, "-filter:a", f"atempo={speed}", save_path]
+                subprocess.run(
+                    cmd,
+                    check=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    creationflags=subprocess.CREATE_NO_WINDOW,
+                )
+            finally:
+                if os.path.exists(temp_mp3):
+                    os.remove(temp_mp3)
+        else:
+            with open(save_path, "wb") as f:
+                f.write(audio_bytes)
+
     def process(self, original_text: str, sanitized_text: str, chunk_size: int, w_min: float, w_max: float, lang: str, gender: str, save_path: str, output_format: str = "MP3", speed: float = 1.0) -> None:
         """To be implemented by subclasses."""
         raise NotImplementedError()
@@ -65,7 +94,6 @@ class EdgeTTSEngine(TTSEngineBase):
     
     def process(self, original_text: str, sanitized_text: str, chunk_size: int, w_min: float, w_max: float, lang: str, gender: str, save_path: str, output_format: str = "MP3", speed: float = 1.0) -> None:
         self.update_status("[3/5] Windows非同期環境を設定中...", 5)
-        import sys
         if sys.platform == 'win32':
             asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
         self.update_status("[4/5] Edge-TTSエンジンを初期化中...", 10)
@@ -133,27 +161,8 @@ class EdgeTTSEngine(TTSEngineBase):
 
         self.update_status("ファイルの書き込み中...", 99)
         if output_format == "MP3":
-            if speed != 1.0:
-                import subprocess, os
-                import imageio_ffmpeg
-                temp_mp3 = save_path + ".tmp_speed.mp3"
-                with open(temp_mp3, "wb") as f:
-                    f.write(combined_audio)
-                try:
-                    self.update_status(f"音声を倍速化中 ({speed}x)...", 99)
-                    ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
-                    cmd = [ffmpeg_exe, "-y", "-i", temp_mp3, "-filter:a", f"atempo={speed}", save_path]
-                    subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=subprocess.CREATE_NO_WINDOW)
-                finally:
-                    if os.path.exists(temp_mp3):
-                        os.remove(temp_mp3)
-            else:
-                with open(save_path, "wb") as f:
-                    f.write(combined_audio)
+            self._save_mp3_with_speed(combined_audio, save_path, speed)
         elif output_format == "HTML":
-            import os
-            from core.html_generator import HtmlGenerator
-            
             temp_mp3 = save_path + ".tmp.mp3"
             with open(temp_mp3, "wb") as f:
                 f.write(combined_audio)
@@ -190,8 +199,7 @@ class GTTSEngine(TTSEngineBase):
                 time.sleep(sleep_time)
 
         self.update_status("ファイル保存中...", 99)
-        with open(save_path, "wb") as f:
-            f.write(combined_audio.getvalue())
+        self._save_mp3_with_speed(combined_audio.getvalue(), save_path, speed)
 
 
 class Pyttsx3Engine(TTSEngineBase):
