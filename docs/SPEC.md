@@ -16,7 +16,7 @@
   - `bin\python.exe` が未存在の場合、公式の `python-3.11.9-embed-amd64.zip` をダウンロードして `bin/` に展開する。
   - `core\tkinter_files.zip` を `bin/` に展開して Tkinter（GUI 描画機能）を組み込む。
   - `bin\python311._pth` の `import site` を有効化して `Lib` パスを追記後、`get-pip.py` で `pip` を導入する。
-  - `core\requirements.txt`（`gtts`, `pyttsx3`, `edge-tts`, `ttkbootstrap`, `imageio-ffmpeg`）をインストールする（`bin\python.exe` が既に存在する場合は本ステップのみ実行）。
+  - `core\requirements.txt`（`gtts`, `pyttsx3`, `edge-tts`, `ttkbootstrap`, `imageio-ffmpeg`）を `pip install --upgrade` でインストール・最新化する（`bin\python.exe` が既に存在する場合は本ステップのみ実行し、依存パッケージを最新化する）。
 - **アプリケーション起動（`run.vbs` → `core/main.pyw`）**
   - `bin\pythonw.exe` の存在を確認し、未構築時は `setup.bat` の実行を案内するエラーダイアログを表示して終了する。
   - 起動時は Windows DPI スケーリング（`SetProcessDpiAwareness`）を有効化し、`ttkbootstrap` の `darkly` テーマでウィンドウ（タイトル：`TTS`）を生成する。
@@ -96,4 +96,4 @@
 ## 8. エラーハンドリング・ログ表示仕様
 
 - 画面下部に「7. エラーログ (問題発生時のみ出力されます)」エリアを常設し、通常時は `※エラーは発生していません。` を表示する。
-- サニタイズ設定の JSON 読込エラー、不正な正規表現、ファイル読込失敗、TTS 通信エラー等の例外発生時は、`UILogger` を通じて `【概要】` と `【詳細な情報】（トレースバック等）` をスレッドセーフに出力する。
+- サニタイズ設定の JSON 読込エラー、不正な正規表現、ファイル読込失敗、TTS 通信エラー等の例外発生時は、`UILogger` を通じて `【概要】` と `【詳細な情報】（トレースバック等）` をスレッドセーフに出力する（`Edge-TTS` で `403` エラーが発生した場合は `setup.bat` 再実行によるライブラリ更新を案内する）。

@@ -12,7 +12,7 @@ set PYTHON_ZIP=python-3.11.9-embed-amd64.zip
 set PYTHON_URL=https://www.python.org/ftp/python/3.11.9/%PYTHON_ZIP%
 
 if not exist "%BIN_DIR%\python.exe" goto :DOWNLOAD
-echo [情報] 既に bin フォルダが存在します。セットアップをスキップします。
+echo [情報] 既に bin フォルダが存在します。Python本体の構築をスキップし、ライブラリを更新します。
 goto :INSTALL_LIBS
 
 :DOWNLOAD
@@ -47,9 +47,9 @@ del "%BIN_DIR%\get-pip.py"
 :INSTALL_LIBS
 echo.
 echo ===================================================
-echo 依存ライブラリのインストールを行っています...
+echo 依存ライブラリのインストール・更新を行っています...
 echo ===================================================
-"%BIN_DIR%\python.exe" -m pip install -r "%~dp0core\requirements.txt"
+"%BIN_DIR%\python.exe" -m pip install --upgrade --no-warn-script-location -r "%~dp0core\requirements.txt"
 
 echo.
 echo ===================================================

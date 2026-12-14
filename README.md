@@ -43,5 +43,6 @@ To completely remove the application, simply delete this entire folder. Because 
 
 - Interactive HTML export and male/female voice selection are available only when the `Edge-TTS` engine is selected.
 - Exported HTML files embed the audio track directly inside the file, while loading `marked.js` and `mermaid.js` from a CDN for Markdown and Mermaid rendering (an internet connection is recommended when viewing).
+- If `Edge-TTS` encounters a `403` connection error due to Microsoft server token specification updates, close the app and re-run `setup.bat` to automatically upgrade `edge-tts` and other dependencies to the latest version.
 - `gTTS` has strict rate limits; `Edge-TTS` is recommended for converting long texts.
 - **For Developers**: Application source code resides in the `core/` directory (entry point: `core/main.pyw`). Edits take effect immediately on the next launch via `run.vbs`. Refer to `AGENTS.md` and `docs/SPEC.md` for architecture guidelines and detailed specifications.

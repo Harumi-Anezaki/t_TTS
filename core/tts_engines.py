@@ -132,7 +132,15 @@ class EdgeTTSEngine(TTSEngineBase):
                             "text": chunk_data["text"]
                         })
             except Exception as e:
-                raise Exception(f"Edge-TTSの通信中にエラーが発生しました。\nネットワーク接続がブロックされている可能性があります。\n詳細: {str(e)}")
+                err_str = str(e)
+                if "403" in err_str:
+                    hint = (
+                        "Microsoft側の仕様更新により edge-tts ライブラリの更新が必要な可能性があります。\n"
+                        "アプリを閉じて「setup.bat」を再実行（ライブラリ自動更新）してから起動し直してください。"
+                    )
+                else:
+                    hint = "ネットワーク接続がブロックされている可能性があります。"
+                raise Exception(f"Edge-TTSの通信中にエラーが発生しました。\n{hint}\n詳細: {err_str}")
             
             chunk_dur = (len(chunk_audio) * 8 * 10_000_000) // 48000
             
