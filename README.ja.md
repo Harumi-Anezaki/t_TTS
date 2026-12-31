@@ -4,6 +4,12 @@
 
 [English](README.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
+<!-- readme-demo:demo:start -->
+
+![デモ：声を選び、文章を入力して倍速を決め、ハイライト付き HTML として保存する](docs/images/demo.gif)
+
+<!-- readme-demo:demo:end -->
+
 ## 主な機能
 
 - **インタラクティブ HTML プレイヤー出力**：`Edge-TTS` 使用時、音声データを単一ファイル内に埋め込んだ（Base64）ブラウザ再生用 HTML を生成します。音声に合わせた蛍光イエローの単語同期ハイライト、自動スクロール、任意の単語をクリックしてその位置から再生するクリックシークに対応しています。

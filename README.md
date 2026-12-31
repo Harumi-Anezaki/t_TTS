@@ -4,6 +4,12 @@ A Windows desktop application that converts text into audio files (MP3 / WAV) or
 
 [English](README.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
+<!-- readme-demo:demo:start -->
+
+![Demo: choose a voice, type text, set the speed and save it as a highlighted HTML player](docs/images/demo.gif)
+
+<!-- readme-demo:demo:end -->
+
 ## Features
 
 - **Interactive HTML Player Export**: When using `Edge-TTS`, exports a self-contained single HTML file with Base64-embedded audio. Supports real-time fluorescent yellow word highlighting, auto-scrolling, and click-to-seek playback from any word.

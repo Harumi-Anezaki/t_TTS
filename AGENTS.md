@@ -52,7 +52,9 @@
 └── docs/                     # プロジェクト仕様・意思決定・検証手順
     ├── SPEC.md               # 現行コードに基づく事実ベースの機能仕様書
     ├── DECISIONS.md          # アーキテクチャ設計判断・Non-Goals・技術的負債バックログ
-    └── VERIFY.md             # デグレード防止用スモークテスト手順
+    ├── VERIFY.md             # デグレード防止用スモークテスト手順
+    ├── demo/                 # README 用デモ録画の操作手順（demo.py）
+    └── images/               # README に載せるデモ GIF
 ```
 
 ---

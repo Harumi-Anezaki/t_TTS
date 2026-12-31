@@ -4,6 +4,12 @@
 
 [English](README.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
+<!-- readme-demo:demo:start -->
+
+![演示：选择声音、输入文字、设置倍速，并保存为带高亮的 HTML 播放器](docs/images/demo.gif)
+
+<!-- readme-demo:demo:end -->
+
 ## 主要功能
 
 - **交互式 HTML 播放器导出**：使用 `Edge-TTS` 时，可生成内嵌 Base64 音频的单文件 HTML 播放器。支持与语音同步的荧光黄逐词高亮、自动平滑滚动，以及点击任意词语即可跳转播放的点选定位功能。
